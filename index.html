@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knowledge Graph – Patrik Norinder</title>
+<style>
+  :root {
+    --bg: #faf9f5;
+    --fg: #1a1a19;
+    --muted: #5f5e5a;
+    --link: rgba(0,0,0,0.18);
+    --link-strong: rgba(0,0,0,0.85);
+    --center-fill: #2C2C2A;
+    --center-stroke: #000;
+    --coral-fill:  #F0997B; --coral-stroke:  #993C1D;
+    --purple-fill: #AFA9EC; --purple-stroke: #534AB7;
+    --teal-fill:   #5DCAA5; --teal-stroke:   #0F6E56;
+    --gray-fill:   #B4B2A9; --gray-stroke:   #5F5E5A;
+    --blue-fill:   #85B7EB; --blue-stroke:   #185FA5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1e1b;
+      --fg: #efece2;
+      --muted: #9c9a92;
+      --link: rgba(255,255,255,0.2);
+      --link-strong: rgba(255,255,255,0.85);
+      --center-fill: #efece2;
+      --center-stroke: #fff;
+      --coral-fill:  #D85A30; --coral-stroke:  #F0997B;
+      --purple-fill: #7F77DD; --purple-stroke: #AFA9EC;
+      --teal-fill:   #1D9E75; --teal-stroke:   #5DCAA5;
+      --gray-fill:   #888780; --gray-stroke:   #B4B2A9;
+      --blue-fill:   #378ADD; --blue-stroke:   #85B7EB;
+    }
+  }
+  body {
+    margin: 0;
+    padding: 1rem;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 0.25rem 0; }
+  p.sub { color: var(--muted); margin: 0 0 1rem 0; font-size: 14px; }
+  #graph { width: 100%; height: 82vh; min-height: 680px; border-radius: 12px; display: block; touch-action: none; }
+  .link { stroke: var(--link); fill: none; }
+  .link.highlight { stroke: var(--link-strong); }
+  .node { cursor: grab; stroke-width: 2; }
+  .node:active { cursor: grabbing; }
+  .node.center { stroke-width: 3; cursor: default; }
+  .dimmed { opacity: 0.15; }
+  .label { font-size: 11px; font-weight: 500; pointer-events: none; fill: var(--fg); }
+  .label.center { font-size: 13px; font-weight: 600; fill: var(--bg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px 18px; margin-top: 0.75rem; font-size: 12px; color: var(--muted); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid; }
+  .graph-area { position: relative; }
+  #panel {
+    position: absolute; top: 12px; right: 12px;
+    width: 340px; max-width: calc(100% - 24px); max-height: calc(100% - 24px);
+    overflow-y: auto;
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--link);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+    display: none;
+    font-size: 13px;
+    z-index: 10;
+  }
+  #panel.visible { display: block; }
+  #panel .close {
+    position: absolute; top: 6px; right: 8px;
+    background: none; border: none;
+    font-size: 22px; cursor: pointer;
+    color: var(--muted);
+    width: 28px; height: 28px; line-height: 1; padding: 0;
+  }
+  #panel .close:hover { color: var(--fg); }
+  #panel .cluster {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin-bottom: 4px;
+  }
+  #panel h2 { font-size: 17px; font-weight: 600; margin: 0 0 8px 0; padding-right: 24px; }
+  #panel h3 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin: 12px 0 4px 0; font-weight: 600;
+  }
+  #panel p { margin: 0 0 8px 0; line-height: 1.45; }
+  #panel ul { margin: 0; padding-left: 1.1rem; list-style: disc; }
+  #panel li { margin: 4px 0; line-height: 1.4; }
+  @media (max-width: 700px) {
+    #panel { top: auto; right: 12px; bottom: 12px; left: 12px; width: auto; max-height: 60%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Knowledge Graph – Patrik Norinder</h1>
+<p class="sub">Drag any node to explore. Hover (or tap) a node to highlight its connections.</p>
+<div class="graph-area">
+<svg id="graph"></svg>
+<div id="panel" role="dialog" aria-hidden="true"></div>
+</div>
+<div class="legend">
+  <div class="legend-item"><span class="legend-dot" style="background:var(--center-fill);border-color:var(--center-stroke)"></span>Patrik</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--coral-fill);border-color:var(--coral-stroke)"></span>Finance &amp; capital</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--purple-fill);border-color:var(--purple-stroke)"></span>Technology &amp; product</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--teal-fill);border-color:var(--teal-stroke)"></span>Strategy &amp; GTM</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--gray-fill);border-color:var(--gray-stroke)"></span>Operations &amp; governance</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--blue-fill);border-color:var(--blue-stroke)"></span>Industry</div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+const nodes = [
+  { id: "patrik", label: "Patrik", group: "center", size: 28 },
+
+  // CORAL - Finance & capital (6)
+  { id: "finance",         label: "Finance",                      group: "coral", size: 13 },
+  { id: "fin_analysis",    label: "Financial analysis",           group: "coral", size: 12 },
+  { id: "fin_reporting",   label: "Financial reporting (IFRS)",   group: "coral", size: 12 },
+  { id: "csrd",            label: "CSRD reporting",               group: "coral", size: 11 },
+  { id: "vc",              label: "Venture capital",              group: "coral", size: 10 },
+  { id: "export_ctrl",     label: "Export controls",              group: "coral", size: 10 },
+  { id: "esrs",            label: "ESRS reporting",               group: "coral", size: 10 },
+
+  // PURPLE - Technology & product (5)
+  { id: "it_mgmt",         label: "IT management & strategy",     group: "purple", size: 13 },
+  { id: "erp",             label: "ERP systems",                  group: "purple", size: 13 },
+  { id: "sol_arch",        label: "Solution architecture & integration", group: "purple", size: 12 },
+  { id: "ecommerce",       label: "E-commerce",                   group: "purple", size: 11 },
+  { id: "mobile",          label: "Mobile devices",               group: "purple", size: 12 },
+  { id: "intranet",        label: "Intranet platforms",           group: "purple", size: 10 },
+
+  // TEAL - Strategy & GTM (8)
+  { id: "biz_strategy",    label: "Business strategy",            group: "teal", size: 14 },
+  { id: "mgmt_consulting", label: "Management consulting",        group: "teal", size: 14 },
+  { id: "digital_trans",   label: "Digital transformation",       group: "teal", size: 14 },
+  { id: "biz_dev",         label: "Business development",         group: "teal", size: 13 },
+  { id: "product_mgmt",    label: "Product management",           group: "teal", size: 13 },
+  { id: "change_mgmt",     label: "Change management",            group: "teal", size: 13 },
+  { id: "marketing",       label: "Marketing",                    group: "teal", size: 11 },
+  { id: "entrepreneurship",label: "Entrepreneurship",             group: "teal", size: 12 },
+
+  // GRAY - Operations & governance (7)
+  { id: "exec_leadership", label: "Executive leadership",         group: "gray", size: 13 },
+  { id: "proj_mgmt",       label: "Program & project management", group: "gray", size: 13 },
+  { id: "supply_chain",    label: "Supply chain & logistics",     group: "gray", size: 12 },
+  { id: "hr",              label: "HR",                           group: "gray", size: 11 },
+  { id: "legal",           label: "Legal",                        group: "gray", size: 10 },
+  { id: "knowledge_mgmt",  label: "Knowledge management",         group: "gray", size: 12 },
+  { id: "biz_process",     label: "Business process & analysis",  group: "gray", size: 11 },
+
+  // BLUE - Industry (7)
+  { id: "telecom",         label: "Telecommunications",           group: "blue", size: 14 },
+  { id: "charging",        label: "Charging & billing",           group: "blue", size: 12 },
+  { id: "energy",          label: "Renewable energy",             group: "blue", size: 13 },
+  { id: "hydrogen",        label: "Green hydrogen",               group: "blue", size: 12 },
+  { id: "industrial_sym",  label: "Industrial symbiosis",         group: "blue", size: 11 },
+  { id: "diving",          label: "Diving & rebreathers",         group: "blue", size: 13 },
+  { id: "iot",             label: "IoT & M2M",                    group: "blue", size: 11 }
+];
+
+const centerLinks = nodes.filter(n => n.id !== "patrik").map(n => ({ source: "patrik", target: n.id, weight: 0.4 }));
+
+const crossLinks = [
+  // CORAL internal
+  { source: "finance",        target: "fin_analysis",    weight: 1.5 },
+  { source: "finance",        target: "fin_reporting",   weight: 1.5 },
+  { source: "fin_analysis",   target: "fin_reporting",   weight: 1.2 },
+  { source: "fin_reporting",  target: "csrd",            weight: 1.3 },
+  { source: "fin_reporting",  target: "esrs",            weight: 1.3 },
+  { source: "csrd",           target: "esrs",            weight: 1.6 },
+  { source: "finance",        target: "vc",              weight: 1.2 },
+
+  // PURPLE internal
+  { source: "it_mgmt",        target: "sol_arch",        weight: 1.4 },
+  { source: "it_mgmt",        target: "erp",             weight: 1.5 },
+  { source: "it_mgmt",        target: "ecommerce",       weight: 1.0 },
+  { source: "erp",            target: "ecommerce",       weight: 1.3 },
+  { source: "erp",            target: "sol_arch",        weight: 1.1 },
+  { source: "sol_arch",       target: "intranet",        weight: 1.1 },
+  { source: "ecommerce",      target: "mobile",          weight: 1.0 },
+
+  // TEAL internal
+  { source: "biz_strategy",   target: "mgmt_consulting", weight: 1.5 },
+  { source: "biz_strategy",   target: "digital_trans",   weight: 1.3 },
+  { source: "biz_strategy",   target: "biz_dev",         weight: 1.2 },
+  { source: "mgmt_consulting",target: "change_mgmt",     weight: 1.3 },
+  { source: "mgmt_consulting",target: "biz_dev",         weight: 1.2 },
+  { source: "digital_trans",  target: "change_mgmt",     weight: 1.3 },
+  { source: "biz_dev",        target: "product_mgmt",    weight: 1.2 },
+  { source: "biz_dev",        target: "marketing",       weight: 1.1 },
+  { source: "entrepreneurship",target: "biz_strategy",   weight: 1.1 },
+  { source: "entrepreneurship",target: "vc",             weight: 1.2 },
+
+  // GRAY internal
+  { source: "exec_leadership",target: "proj_mgmt",       weight: 1.2 },
+  { source: "hr",             target: "legal",           weight: 1.1 },
+  { source: "knowledge_mgmt", target: "biz_process",     weight: 1.0 },
+  { source: "proj_mgmt",      target: "change_mgmt",     weight: 1.2 },
+  { source: "biz_process",    target: "biz_dev",         weight: 0.9 },
+
+  // Finance <-> Strategy / Ops
+  { source: "finance",        target: "exec_leadership", weight: 1.4 },
+  { source: "fin_reporting",  target: "exec_leadership", weight: 1.1 },
+  { source: "vc",             target: "biz_strategy",    weight: 1.1 },
+  { source: "fin_analysis",   target: "biz_dev",         weight: 1.0 },
+  { source: "export_ctrl",    target: "legal",           weight: 1.3 },
+
+  // Tech <-> Strategy / Ops
+  { source: "it_mgmt",        target: "digital_trans",   weight: 1.6 },
+  { source: "erp",            target: "digital_trans",   weight: 1.5 },
+  { source: "erp",            target: "supply_chain",    weight: 1.6 },
+  { source: "erp",            target: "fin_reporting",   weight: 1.3 },
+  { source: "erp",            target: "biz_process",     weight: 1.3 },
+  { source: "sol_arch",       target: "product_mgmt",    weight: 1.1 },
+  { source: "ecommerce",      target: "marketing",       weight: 1.3 },
+  { source: "ecommerce",      target: "supply_chain",    weight: 1.4 },
+  { source: "mobile",         target: "product_mgmt",    weight: 1.1 },
+  { source: "intranet",       target: "knowledge_mgmt",  weight: 1.6 },
+  { source: "digital_trans",  target: "ecommerce",       weight: 1.0 },
+  { source: "digital_trans",  target: "mobile",          weight: 0.9 },
+
+  // Strategy <-> Ops
+  { source: "change_mgmt",    target: "exec_leadership", weight: 1.2 },
+  { source: "change_mgmt",    target: "knowledge_mgmt",  weight: 1.1 },
+  { source: "biz_dev",        target: "proj_mgmt",       weight: 1.0 },
+
+  // Industry cluster: Telecom
+  { source: "telecom",        target: "charging",        weight: 1.6 },
+  { source: "telecom",        target: "mobile",          weight: 1.3 },
+  { source: "telecom",        target: "iot",             weight: 1.3 },
+  { source: "telecom",        target: "product_mgmt",    weight: 1.3 },
+  { source: "telecom",        target: "biz_dev",         weight: 1.2 },
+  { source: "telecom",        target: "proj_mgmt",       weight: 1.2 },
+  { source: "telecom",        target: "change_mgmt",     weight: 1.1 },
+  { source: "telecom",        target: "mgmt_consulting", weight: 1.2 },
+  { source: "charging",       target: "mobile",          weight: 1.2 },
+  { source: "iot",            target: "mobile",          weight: 1.1 },
+
+  // Industry cluster: Energy
+  { source: "energy",         target: "hydrogen",        weight: 1.6 },
+  { source: "energy",         target: "industrial_sym",  weight: 1.2 },
+  { source: "energy",         target: "mgmt_consulting", weight: 1.3 },
+  { source: "energy",         target: "biz_strategy",    weight: 1.2 },
+  { source: "energy",         target: "biz_dev",         weight: 1.1 },
+  { source: "hydrogen",       target: "mgmt_consulting", weight: 1.2 },
+  { source: "hydrogen",       target: "industrial_sym",  weight: 1.3 },
+  { source: "industrial_sym", target: "csrd",            weight: 1.2 },
+  { source: "industrial_sym", target: "esrs",            weight: 1.2 },
+
+  // Industry cluster: Diving
+  { source: "diving",         target: "exec_leadership", weight: 1.3 },
+  { source: "diving",         target: "finance",         weight: 1.3 },
+  { source: "diving",         target: "sol_arch",        weight: 1.1 },
+  { source: "diving",         target: "erp",             weight: 1.4 },
+  { source: "diving",         target: "mobile",          weight: 1.2 },
+  { source: "diving",         target: "ecommerce",       weight: 1.1 },
+  { source: "diving",         target: "supply_chain",    weight: 1.2 },
+  { source: "diving",         target: "export_ctrl",     weight: 1.3 },
+  { source: "diving",         target: "hr",              weight: 1.0 },
+  { source: "diving",         target: "legal",           weight: 1.0 }
+];
+
+const links = [...centerLinks, ...crossLinks];
+
+const labels = { roles: "Roles", projects: "Projects", education: "Education" };
+
+const nodeDetails = {
+  patrik: {
+    cluster: "Profile",
+    summary: "Senior management consultant and operator with 30+ years across telecom, IT and manufacturing. Career across 30+ countries, with long-term assignments in five.",
+    roles: [
+      "Associate Partner, Theron Advisory Group (2025–)",
+      "Founder in Residence, Antler Nordics (2024)",
+      "CFO, Poseidon Diving Group (2014–2024)",
+      "Owner & Business Consultant, Adhocracy (2011–)",
+      "Earlier: Two, YODE, Ignito, Ericsson BC, edgecom, AMS"
+    ]
+  },
+  finance: {
+    cluster: "Finance & capital",
+    roles: [
+      "CFO, Poseidon Diving Group (2014–2024) — finance, legal, IP, HR, IT",
+      "Founder, Partner & Finance Director, Ignito (2007–2009)",
+      "MSc Industrial Engineering & Management, LiTH"
+    ],
+    projects: [
+      "Multiple capital raises during Poseidon turnaround",
+      "Savings programs as part of the turnaround"
+    ]
+  },
+  fin_analysis: {
+    cluster: "Finance & capital",
+    roles: [
+      "CFO, Poseidon Diving Group",
+      "MSc Industrial Engineering & Management, LiTH"
+    ],
+    projects: [
+      "Cost-benefit analyses across consulting projects",
+      "Turnaround analysis at Poseidon"
+    ]
+  },
+  fin_reporting: {
+    cluster: "Finance & capital",
+    roles: ["CFO, Poseidon Diving Group"],
+    projects: [
+      "Board reporting and owner communication",
+      "ERP Monitor G5 migration with full data cleanup"
+    ]
+  },
+  csrd: {
+    cluster: "Finance & capital",
+    projects: [
+      "Emerging area linked to industrial symbiosis and renewable energy work at Theron"
+    ]
+  },
+  esrs: {
+    cluster: "Finance & capital",
+    education: ["European Sustainability Reporting Standards (ESRS), NyT Education (2026)"],
+    projects: [
+      "Tied to CSRD reporting, industrial symbiosis and renewable energy work at Theron"
+    ]
+  },
+  vc: {
+    cluster: "Finance & capital",
+    roles: ["Founder in Residence, Antler Nordics (2024) — top 2% acceptance"],
+    projects: [
+      "Multiple Poseidon capital raises",
+      "YODE founding and sale (2014)",
+      "Ignito sale to Two (2009)"
+    ]
+  },
+  export_ctrl: {
+    cluster: "Finance & capital",
+    roles: ["CFO, Poseidon Diving Group — rebreathers as export-controlled technology"]
+  },
+  it_mgmt: {
+    cluster: "Technology & product",
+    roles: ["CFO, Poseidon — IT, digitalization and information systems"],
+    projects: [
+      "Major ERP system upgrade to Monitor G5",
+      "Poseidon Reef® platform and apps",
+      "New webshop with social commerce integration"
+    ]
+  },
+  erp: {
+    cluster: "Technology & product",
+    roles: ["CFO, Poseidon Diving Group — owner of ERP and information systems"],
+    projects: [
+      "Major upgrade of Monitor ERP to Monitor G5 — data cleanup and migration",
+      "Logistics automation integrated with ERP (order to shipment, customs export)",
+      "New webshop integrated with ERP for product, order and inventory data",
+      "Outsourcing/insourcing of accounting and HR linked to ERP"
+    ]
+  },
+  sol_arch: {
+    cluster: "Technology & product",
+    roles: [
+      "Senior Consultant, edgecom — intellectual capital, processes, architecture, systems",
+      "Consultant, AMS — customer care and billing systems"
+    ],
+    projects: [
+      "Logistics integration and automation at Poseidon",
+      "First live Microsoft Sharepoint in Sweden",
+      "Customer care and billing systems for major European telcos"
+    ]
+  },
+  ecommerce: {
+    cluster: "Technology & product",
+    roles: [
+      "Founder & GM, YODE (2011–2013)",
+      "CFO, Poseidon Diving Group"
+    ],
+    projects: [
+      "New Poseidon website with configurable products and Cevoid social integration",
+      "YODE: custom-designed children's clothing on the web"
+    ]
+  },
+  mobile: {
+    cluster: "Technology & product",
+    roles: ["Associate Principal, Ericsson Business Consulting"],
+    projects: [
+      "Poseidon Reef® apps for iOS and Android",
+      "Volvo Ocean Race Mobile Portal — multiple awards",
+      "Napster Mobile launch — first live in USA"
+    ]
+  },
+  intranet: {
+    cluster: "Technology & product",
+    roles: [
+      "Business Development Manager, Two (2009–2011)",
+      "Founder, Partner & Finance Director, Ignito (2007–2009)"
+    ],
+    projects: [
+      "Knowledge management portals — Ericsson, Ikano, Swedish Space Corporation",
+      "Specified and procured first live Microsoft Sharepoint in Sweden"
+    ]
+  },
+  biz_strategy: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "Associate Partner, Theron Advisory Group",
+      "Owner, Adhocracy",
+      "Associate Principal, Ericsson Business Consulting"
+    ],
+    projects: [
+      "GTM strategy for Apache Gravitino-based AI data management",
+      "Open Data Hub business plan (EU directive, AWS/Snowflake/Databricks)",
+      "Future Charging Solution Strategy at Ericsson",
+      "Mobile Data Strategy for Scandinavian operator"
+    ]
+  },
+  mgmt_consulting: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "Associate Partner, Theron Advisory Group (2025–)",
+      "Owner, Adhocracy (2011–)",
+      "Associate Principal, Ericsson Business Consulting (2002–2007)",
+      "Senior Consultant, edgecom (1999–2002)",
+      "Consultant, American Management Systems (1996–1998)"
+    ]
+  },
+  digital_trans: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "Associate Partner, Theron Advisory Group",
+      "CFO, Poseidon Diving Group"
+    ],
+    projects: [
+      "ERP Monitor G5 migration",
+      "Logistics automation at Poseidon",
+      "Reef® platform with over-the-air firmware updates",
+      "New webshop with social commerce"
+    ]
+  },
+  biz_dev: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "Business Development Manager, Two (2009–2011)",
+      "Multiple consulting roles with BD components"
+    ],
+    projects: [
+      "Secured contracts with Ikano and Swedish Space Corporation at Two",
+      "Open Data Hub business plan",
+      "M2M/IoT network operator business plan, Scandinavia"
+    ]
+  },
+  product_mgmt: {
+    cluster: "Strategy & GTM",
+    roles: ["Associate Principal, Ericsson BC — competence area manager Customer & Revenue Management"],
+    projects: [
+      "Prepaid product management for Japanese operator",
+      "Charging Solutions Product Management at Ericsson",
+      "Multimedia Solutions BU set-up at Ericsson",
+      "Reef® product roadmap at Poseidon"
+    ]
+  },
+  change_mgmt: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "Owner, Adhocracy",
+      "Associate Principal, Ericsson Business Consulting"
+    ],
+    projects: [
+      "Change management workshops in Middle East telecom",
+      "Multi-year change program: product to service sales transformation",
+      "Poseidon turnaround initiatives"
+    ]
+  },
+  marketing: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "CFO, Poseidon Diving Group — marketing oversight",
+      "Marketing course, TU Braunschweig"
+    ],
+    projects: [
+      "Online marketing at Poseidon",
+      "Cevoid social media integration with webshop"
+    ]
+  },
+  entrepreneurship: {
+    cluster: "Strategy & GTM",
+    roles: [
+      "Founder in Residence, Antler Nordics (2024)",
+      "Founder & GM, YODE (2011–2013)",
+      "Founder, Partner, Ignito (2007–2009)"
+    ],
+    projects: [
+      "YODE: custom children's clothing platform with Nepali social enterprise production",
+      "Ignito: collaboration & project management consultancy",
+      "Antler data management AI start-up cohort"
+    ]
+  },
+  exec_leadership: {
+    cluster: "Operations & governance",
+    roles: [
+      "CFO, Poseidon Diving Group — management team",
+      "Associate Principal, Ericsson Business Consulting",
+      "Partner, Two and Ignito"
+    ],
+    projects: [
+      "Poseidon turnaround leadership",
+      "Competence area manager Customer & Revenue Management at Ericsson"
+    ]
+  },
+  proj_mgmt: {
+    cluster: "Operations & governance",
+    roles: ["Many program/project management roles across consulting career"],
+    projects: [
+      "Napster Mobile from prototype to commercial launch",
+      "3G operator launch program management (Italy and Scandinavia)",
+      "Convergent Charging Program at Ericsson",
+      "Reef Apps iOS/Android development",
+      "ERP Monitor G5 migration"
+    ]
+  },
+  supply_chain: {
+    cluster: "Operations & governance",
+    roles: ["CFO, Poseidon Diving Group"],
+    projects: [
+      "Logistics automation — order to shipment with customs integration",
+      "Outsourcing of final assembly to German partner, then insourced",
+      "Outsourcing/insourcing of accounting and HR"
+    ]
+  },
+  hr: {
+    cluster: "Operations & governance",
+    roles: ["CFO, Poseidon Diving Group — HR responsibility"],
+    projects: ["Outsourcing then insourcing of HR services"]
+  },
+  legal: {
+    cluster: "Operations & governance",
+    roles: ["CFO, Poseidon Diving Group — legal responsibility"],
+    projects: [
+      "IP Strategy Review — patents, trademarks, confidential know-how",
+      "Export control compliance for rebreather technology"
+    ]
+  },
+  knowledge_mgmt: {
+    cluster: "Operations & governance",
+    roles: [
+      "Founder, Partner & Finance Director, Ignito — KM consulting specialty",
+      "Senior Consultant, edgecom — intellectual capital responsibility"
+    ],
+    projects: [
+      "Project management software with integrated proactive search (Sharepoint)",
+      "Knowledge management portals for Ericsson, Ikano, SSC",
+      "First live Microsoft Sharepoint in Sweden"
+    ]
+  },
+  biz_process: {
+    cluster: "Operations & governance",
+    education: ["Thesis: Business Process Engineering for Saab Military Aircraft, LiTH (1996)"],
+    projects: [
+      "ERP Monitor G5 process redesign",
+      "Telecom Field Service Module with ILOG decision optimization"
+    ]
+  },
+  telecom: {
+    cluster: "Industry",
+    roles: [
+      "Associate Principal, Ericsson Business Consulting (2002–2007)",
+      "Senior Consultant, edgecom (1999–2002)",
+      "Consultant, AMS Telecom Industry Group (1996–1998)"
+    ],
+    projects: [
+      "3G operator launch programs (Italian and Scandinavian greenfields)",
+      "Napster Mobile launch and Ericsson music strategy",
+      "Multimedia Solutions business unit setup",
+      "Mobile data and prepaid programs across Saudi Arabia, Japan, Scandinavia",
+      "Volvo Ocean Race Mobile Portal"
+    ]
+  },
+  charging: {
+    cluster: "Industry",
+    roles: [
+      "Consultant, AMS Telecom Industry Group",
+      "Associate Principal, Ericsson Business Consulting"
+    ],
+    projects: [
+      "Convergent Charging Program at Ericsson",
+      "Future Charging Solution Strategy",
+      "Prepaid Migration to Real-time Charging Platform — first live migration",
+      "Customer care and billing for major European telcos"
+    ]
+  },
+  energy: {
+    cluster: "Industry",
+    roles: ["Associate Partner, Theron Advisory Group"],
+    projects: [
+      "Distributed Energy Grid Market Research — EU Energy Communities",
+      "Business planning for renewable fuel production",
+      "Fuel Cell Market Research for French institutional investor"
+    ]
+  },
+  hydrogen: {
+    cluster: "Industry",
+    roles: ["Associate Partner, Theron Advisory Group"],
+    projects: ["Renewable fuel production business planning (hydrogen and e-fuels)"]
+  },
+  industrial_sym: {
+    cluster: "Industry",
+    projects: [
+      "Mid-term planning for mittelstand companies at Theron",
+      "Linked to renewable energy and circularity work"
+    ]
+  },
+  diving: {
+    cluster: "Industry",
+    roles: ["CFO, Poseidon Diving Group (2014–2024) — premium diving equipment, regulators, electronically controlled rebreathers"],
+    projects: [
+      "Reef® platform with iOS/Android apps",
+      "ERP Monitor G5 migration",
+      "Logistics automation",
+      "New webshop with configurable products",
+      "IP Strategy Review",
+      "Multiple capital raises and turnaround"
+    ]
+  },
+  iot: {
+    cluster: "Industry",
+    roles: ["Owner, Adhocracy"],
+    projects: [
+      "Market research and business planning for M2M/IoT network operator in Scandinavia",
+      "Mobile data programs at Ericsson (GPRS/MISP/MVPN)"
+    ]
+  }
+};
+
+const svg = d3.select("#graph");
+function size() { return { w: svg.node().clientWidth, h: svg.node().clientHeight }; }
+let { w, h } = size();
+
+const clusterAngles = {
+  coral:  -Math.PI / 2,
+  purple: -Math.PI / 2 + 2 * Math.PI / 5,
+  teal:   -Math.PI / 2 + 4 * Math.PI / 5,
+  gray:   -Math.PI / 2 + 6 * Math.PI / 5,
+  blue:   -Math.PI / 2 + 8 * Math.PI / 5
+};
+function clusterX(group) {
+  if (clusterAngles[group] === undefined) return w / 2;
+  return w / 2 + Math.cos(clusterAngles[group]) * Math.min(w, h) * 0.32;
+}
+function clusterY(group) {
+  if (clusterAngles[group] === undefined) return h / 2;
+  return h / 2 + Math.sin(clusterAngles[group]) * Math.min(w, h) * 0.32;
+}
+nodes.forEach(n => {
+  if (n.id === "patrik") {
+    n.x = w / 2; n.y = h / 2;
+    n.fx = w / 2; n.fy = h / 2;
+  } else {
+    n.x = clusterX(n.group) + (Math.random() - 0.5) * 60;
+    n.y = clusterY(n.group) + (Math.random() - 0.5) * 60;
+  }
+});
+
+const colorScheme = {
+  center: { fill: "var(--center-fill)", stroke: "var(--center-stroke)" },
+  coral:  { fill: "var(--coral-fill)",  stroke: "var(--coral-stroke)" },
+  purple: { fill: "var(--purple-fill)", stroke: "var(--purple-stroke)" },
+  teal:   { fill: "var(--teal-fill)",   stroke: "var(--teal-stroke)" },
+  gray:   { fill: "var(--gray-fill)",   stroke: "var(--gray-stroke)" },
+  blue:   { fill: "var(--blue-fill)",   stroke: "var(--blue-stroke)" }
+};
+
+const simulation = d3.forceSimulation(nodes)
+  .force("link", d3.forceLink(links).id(d => d.id).distance(l => l.source.id === "patrik" ? 150 : 55 / (l.weight || 0.5)).strength(l => l.source.id === "patrik" ? 0.12 : 0.8))
+  .force("charge", d3.forceManyBody().strength(-240))
+  .force("x", d3.forceX(d => clusterX(d.group)).strength(0.06))
+  .force("y", d3.forceY(d => clusterY(d.group)).strength(0.06))
+  .force("collision", d3.forceCollide().radius(d => d.size + 22));
+
+const linkSel = svg.append("g")
+  .attr("class", "links")
+  .selectAll("line")
+  .data(links)
+  .join("line")
+  .attr("class", "link")
+  .attr("stroke-width", d => d.source.id === "patrik" ? 0.4 : Math.max(0.7, (d.weight - 0.7) * 3.5));
+
+const nodeSel = svg.append("g")
+  .attr("class", "nodes")
+  .selectAll("circle")
+  .data(nodes)
+  .join("circle")
+  .attr("class", d => "node" + (d.group === "center" ? " center" : ""))
+  .attr("r", d => d.size)
+  .attr("fill", d => colorScheme[d.group].fill)
+  .attr("stroke", d => colorScheme[d.group].stroke)
+  .call(drag(simulation));
+
+const labelSel = svg.append("g")
+  .attr("class", "labels")
+  .selectAll("text")
+  .data(nodes)
+  .join("text")
+  .attr("class", d => "label" + (d.group === "center" ? " center" : ""))
+  .attr("text-anchor", "middle")
+  .text(d => d.label);
+
+function highlight(d) {
+  const connected = new Set([d.id]);
+  links.forEach(l => {
+    if (l.source.id === d.id) connected.add(l.target.id);
+    if (l.target.id === d.id) connected.add(l.source.id);
+  });
+  nodeSel.classed("dimmed", n => !connected.has(n.id));
+  labelSel.classed("dimmed", n => !connected.has(n.id));
+  linkSel.classed("highlight", l => l.source.id === d.id || l.target.id === d.id)
+         .classed("dimmed", l => !(l.source.id === d.id || l.target.id === d.id));
+}
+
+function clearHighlight() {
+  nodeSel.classed("dimmed", false);
+  labelSel.classed("dimmed", false);
+  linkSel.classed("highlight", false).classed("dimmed", false);
+}
+
+const panel = document.getElementById("panel");
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function hidePanel() {
+  panel.classList.remove('visible');
+  panel.setAttribute('aria-hidden', 'true');
+}
+function showDetails(d) {
+  const det = nodeDetails[d.id];
+  if (!det) { hidePanel(); return; }
+  let html = `<button class="close" aria-label="Close">&times;</button>`;
+  html += `<div class="cluster">${escapeHtml(det.cluster)}</div>`;
+  html += `<h2>${escapeHtml(d.label)}</h2>`;
+  if (det.summary) html += `<p>${escapeHtml(det.summary)}</p>`;
+  if (det.roles && det.roles.length) html += `<h3>${labels.roles}</h3><ul>${det.roles.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul>`;
+  if (det.projects && det.projects.length) html += `<h3>${labels.projects}</h3><ul>${det.projects.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul>`;
+  if (det.education && det.education.length) html += `<h3>${labels.education}</h3><ul>${det.education.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul>`;
+  panel.innerHTML = html;
+  panel.classList.add('visible');
+  panel.setAttribute('aria-hidden', 'false');
+  panel.scrollTop = 0;
+  panel.querySelector('.close').onclick = (e) => { e.stopPropagation(); hidePanel(); clearHighlight(); };
+}
+panel.addEventListener('click', e => e.stopPropagation());
+
+nodeSel
+  .on("mouseover", (event, d) => highlight(d))
+  .on("mouseout", clearHighlight)
+  .on("click", (event, d) => { event.stopPropagation(); highlight(d); showDetails(d); });
+
+svg.on("click", () => { clearHighlight(); hidePanel(); });
+
+simulation.on("tick", () => {
+  linkSel
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+  nodeSel.attr("cx", d => d.x).attr("cy", d => d.y);
+  labelSel
+    .attr("x", d => d.x)
+    .attr("y", d => d.group === "center" ? d.y + 4 : d.y + d.size + 13);
+});
+
+function drag(simulation) {
+  return d3.drag()
+    .on("start", (event, d) => {
+      if (d.id === "patrik") return;
+      if (!event.active) simulation.alphaTarget(0.3).restart();
+      d.fx = d.x; d.fy = d.y;
+    })
+    .on("drag", (event, d) => {
+      if (d.id === "patrik") return;
+      d.fx = event.x; d.fy = event.y;
+    })
+    .on("end", (event, d) => {
+      if (d.id === "patrik") return;
+      if (!event.active) simulation.alphaTarget(0);
+      d.fx = null; d.fy = null;
+    });
+}
+
+window.addEventListener("resize", () => {
+  const s = size(); w = s.w; h = s.h;
+  const p = nodes.find(n => n.id === "patrik");
+  if (p) { p.fx = w / 2; p.fy = h / 2; }
+  simulation.alpha(0.3).restart();
+});
+</script>
+</body>
+</html>
